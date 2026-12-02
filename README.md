@@ -2,7 +2,7 @@
 
 An embeddable, configurable project discovery and pre-discovery brief engine for software companies, agencies, and product studios.
 
-> **Status:** In development. This repository is being built incrementally; planned capabilities are not yet implemented.
+> **Status:** In development. The current repository contains the application foundation and backend health check. Discovery workflows are not implemented yet.
 
 ## Purpose
 
@@ -21,42 +21,86 @@ The first demonstration will use a Cynbit-oriented configuration. The core produ
 - Keep company configurations portable and independently deployable.
 - Minimize collection and retention of visitor data.
 
-## Planned technical architecture
+## Technology
 
 | Area | Technology |
 | --- | --- |
-| Frontend | React, TypeScript, and Vite |
-| Embedding | Web Component with Shadow DOM style isolation |
-| Backend | Python and FastAPI |
-| Validation | Pydantic |
-| Discovery configuration | Versioned JSON |
-| Frontend tests | Vitest |
+| Frontend | React 19, TypeScript 7, and Vite 8 |
+| Embedding | Web Component with Shadow DOM style isolation (planned) |
+| Backend | Python 3.13 and FastAPI |
+| Validation | Pydantic through FastAPI |
+| Discovery configuration | Versioned JSON (planned) |
+| Frontend tests | Vitest (planned) |
 | Backend tests | Pytest |
-| Local environment | Separate Dockerfiles with Docker Compose orchestration |
+| Local environment | Separate Dockerfiles with Docker Compose |
 | Frontend hosting | Vercel |
 | Backend hosting | Render |
 
-The frontend and backend will live in separate top-level directories and will have independent Dockerfiles and deployment configurations.
+The frontend and backend live in separate top-level directories and have independent Dockerfiles.
 
-## Planned repository layout
+## Repository structure
 
 ```text
 projectscope-engine/
 ├── frontend/
 │   ├── src/
-│   ├── tests/
-│   └── Dockerfile
+│   │   ├── services/
+│   │   ├── App.tsx
+│   │   ├── main.tsx
+│   │   └── styles.css
+│   ├── Dockerfile
+│   └── package.json
 ├── backend/
 │   ├── app/
+│   │   └── main.py
 │   ├── tests/
-│   └── Dockerfile
+│   ├── Dockerfile
+│   └── pyproject.toml
 ├── compose.yaml
 └── README.md
 ```
 
-This is the intended structure, not a claim that all components already exist.
+## Run locally with Docker
+
+From the repository root:
+
+```bash
+docker compose up --build
+```
+
+- Frontend: http://localhost:8080
+- Backend health check: http://localhost:8000/health
+- Interactive API documentation: http://localhost:8000/docs
+
+Stop the services with `docker compose down`.
+
+## Run backend tests
+
+```bash
+cd backend
+python -m pip install -e ".[dev]"
+pytest
+```
+
+## Run frontend development server
+
+Start the backend separately, then run:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend reads `VITE_API_BASE_URL` from its environment. It defaults to `http://localhost:8000`; see `frontend/.env.example`.
+
+## Deployment configuration
+
+- **Vercel:** set the project root to `frontend` and configure `VITE_API_BASE_URL` with the deployed backend URL.
+- **Render:** deploy the `backend/Dockerfile` and set `CORS_ORIGINS` to the deployed frontend origin.
+
+Do not use wildcard CORS origins in production.
 
 ## Development approach
 
 Work is organized into small, reviewable changes. Each change should have a focused purpose, appropriate tests, and a descriptive commit message. Avoid unrelated refactoring and unnecessary dependencies.
-
