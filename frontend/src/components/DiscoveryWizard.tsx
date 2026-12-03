@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { isAnswerComplete, pruneHiddenAnswers } from "../lib/answers";
-import { evaluateDiscovery, generateProjectBrief } from "../services/discovery";
+import { useMemo, useState } from "react";
+import {
+  getVisibleQuestionIds,
+  isAnswerComplete,
+  pruneHiddenAnswers,
+} from "../lib/answers";
+import { generateProjectBrief } from "../services/discovery";
 import type {
   AnswerMap,
   AnswerValue,
   CompanyConfiguration,
-  DiscoveryEvaluation,
   DiscoveryQuestion,
   ProjectBrief,
 } from "../types/discovery";
@@ -42,64 +45,17 @@ export function DiscoveryWizard({
   apiBaseUrl,
 }: DiscoveryWizardProps) {
   const [answers, setAnswers] = useState<AnswerMap>({});
-  const [evaluation, setEvaluation] = useState<DiscoveryEvaluation | null>(null);
-  const [isEvaluating, setIsEvaluating] = useState(true);
-  const [evaluationError, setEvaluationError] = useState<string | null>(null);
   const [currentQuestionId, setCurrentQuestionId] = useState("project_type");
   const [generatedBrief, setGeneratedBrief] = useState<ProjectBrief | null>(null);
   const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
-  const [isContinuing, setIsContinuing] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-  const requestSequence = useRef(0);
 
-  useEffect(() => {
-    const sequence = ++requestSequence.current;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => {
-      // Background validation must not disable navigation while a visitor types.
-      setEvaluationError(null);
-
-      evaluateDiscovery(
-        configuration.id,
-        answers,
-        controller.signal,
-        apiBaseUrl,
-      )
-        .then((result) => {
-          if (sequence === requestSequence.current) {
-            setEvaluation(result);
-            setIsEvaluating(false);
-          }
-        })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted || sequence !== requestSequence.current) {
-            return;
-          }
-
-          setEvaluationError(
-            error instanceof Error
-              ? error.message
-              : "We could not validate your answers. Please try again.",
-          );
-          setIsEvaluating(false);
-        });
-    }, 180);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [configuration.id, answers, apiBaseUrl, retryCount]);
-
+  // Conditional visibility is deterministic, so derive it from the loaded
+  // configuration and current answers without making background API requests.
   const visibleQuestions = useMemo(() => {
-    if (!evaluation) {
-      return [];
-    }
-
-    const visibleIds = new Set(evaluation.visible_question_ids);
+    const visibleIds = new Set(getVisibleQuestionIds(configuration, answers));
     return configuration.questions.filter((question) => visibleIds.has(question.id));
-  }, [configuration.questions, evaluation]);
+  }, [configuration, answers]);
 
   const currentIndex = getQuestionProgress(visibleQuestions, currentQuestionId);
   const currentQuestion = visibleQuestions[currentIndex];
@@ -121,7 +77,6 @@ export function DiscoveryWizard({
 
     setAnswers(nextAnswers);
     setGeneratedBrief(null);
-    setEvaluationError(null);
     setNavigationError(null);
   }
 
@@ -133,13 +88,7 @@ export function DiscoveryWizard({
   }
 
   async function handleContinue() {
-    if (
-      !currentQuestion ||
-      !evaluation ||
-      isEvaluating ||
-      isContinuing ||
-      isGeneratingBrief
-    ) {
+    if (!currentQuestion || isGeneratingBrief) {
       return;
     }
 
@@ -148,90 +97,39 @@ export function DiscoveryWizard({
       return;
     }
 
-    // Validate the latest answers on click. Background validation is intentionally
-    // non-blocking, so it may still be processing the most recent keystroke.
-    const sequence = ++requestSequence.current;
-    setIsContinuing(true);
+    // Question progression and conditional visibility are resolved locally.
+    // The backend is called only once, when the visitor requests the final brief.
+    const nextQuestion = visibleQuestions[currentIndex + 1];
+
+    if (nextQuestion) {
+      setCurrentQuestionId(nextQuestion.id);
+      setNavigationError(null);
+      return;
+    }
+
+    setIsGeneratingBrief(true);
     setNavigationError(null);
 
     try {
-      const latestEvaluation = await evaluateDiscovery(
-        configuration.id,
-        answers,
-        undefined,
-        apiBaseUrl,
-      );
-
-      if (sequence !== requestSequence.current) {
-        return;
-      }
-
-      setEvaluation(latestEvaluation);
-
-      const latestVisibleIds = new Set(latestEvaluation.visible_question_ids);
-      const latestVisibleQuestions = configuration.questions.filter((question) =>
-        latestVisibleIds.has(question.id),
-      );
-      const latestCurrentIndex = latestVisibleQuestions.findIndex(
-        (question) => question.id === currentQuestion.id,
-      );
-
-      if (latestCurrentIndex < 0) {
-        const firstVisible = latestVisibleQuestions[0];
-        if (firstVisible) {
-          setCurrentQuestionId(firstVisible.id);
-        }
-        return;
-      }
-
-      const nextQuestion = latestVisibleQuestions[latestCurrentIndex + 1];
-
-      if (nextQuestion) {
-        setCurrentQuestionId(nextQuestion.id);
-        return;
-      }
-
-      if (!latestEvaluation.can_continue) {
-        const firstMissing = latestVisibleQuestions.find((question) =>
-          latestEvaluation.missing_required_question_ids.includes(question.id),
-        );
-
-        if (firstMissing) {
-          setCurrentQuestionId(firstMissing.id);
-          setNavigationError("A required answer is still missing.");
-        } else {
-          setNavigationError(
-            "We could not confirm that all required answers are complete. Please try again.",
-          );
-        }
-        return;
-      }
-
-      setIsGeneratingBrief(true);
+      // The brief endpoint performs authoritative server-side answer validation,
+      // including required fields, options, hidden questions and configuration IDs.
       const brief = await generateProjectBrief(
         configuration.id,
         answers,
         undefined,
         apiBaseUrl,
       );
-
-      if (sequence === requestSequence.current) {
-        setGeneratedBrief(brief);
-      }
+      setGeneratedBrief(brief);
     } catch (error) {
-      if (sequence === requestSequence.current) {
-        setNavigationError(
-          error instanceof Error
-            ? error.message
-            : "We could not validate your answers. Please try again.",
-        );
-      }
+      setNavigationError(
+        error instanceof Error
+          ? error.message
+          : "The project brief could not be generated. Please try again.",
+      );
     } finally {
-      setIsContinuing(false);
       setIsGeneratingBrief(false);
     }
   }
-
   function handleEditBrief() {
     setGeneratedBrief(null);
     setCurrentQuestionId(
@@ -240,7 +138,6 @@ export function DiscoveryWizard({
   }
 
   function handleRestart() {
-    setIsEvaluating(true);
     setAnswers({});
     setCurrentQuestionId("project_type");
     setGeneratedBrief(null);
@@ -258,7 +155,9 @@ export function DiscoveryWizard({
     );
   }
 
-  const answeredCount = evaluation?.answered_question_ids.length ?? 0;
+  const answeredCount = visibleQuestions.filter((question) =>
+    isAnswerComplete(answers[question.id]),
+  ).length;
   const totalCount = visibleQuestions.length;
 
   return (
@@ -347,22 +246,6 @@ export function DiscoveryWizard({
             <span style={{ width: `${progressPercent}%` }} />
           </div>
 
-          {evaluationError && (
-            <div className="inline-error" role="alert">
-              <p>{evaluationError}</p>
-              <button
-                className="text-button"
-                onClick={() => {
-                  setIsEvaluating(true);
-                  setRetryCount((count) => count + 1);
-                }}
-                type="button"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
           {currentQuestion ? (
             <div className="question-area" key={currentQuestion.id}>
               <div className="question-step-label">
@@ -372,7 +255,7 @@ export function DiscoveryWizard({
                 question={currentQuestion}
                 value={currentAnswer}
                 onChange={(value) => updateAnswer(currentQuestion.id, value)}
-                disabled={isContinuing || isGeneratingBrief}
+                disabled={isGeneratingBrief}
               />
             </div>
           ) : (
@@ -396,8 +279,6 @@ export function DiscoveryWizard({
               disabled={
                 currentIndex === 0 ||
                 !currentQuestion ||
-                isEvaluating ||
-                isContinuing ||
                 isGeneratingBrief
               }
             >
@@ -410,18 +291,13 @@ export function DiscoveryWizard({
               onClick={handleContinue}
               disabled={
                 !currentQuestion ||
-                isEvaluating ||
-                isContinuing ||
                 isGeneratingBrief ||
-                evaluationError !== null ||
                 (currentQuestion.required && isCurrentRequiredMissing)
               }
             >
               {isGeneratingBrief
                 ? "Preparing brief..."
-                : isContinuing
-                  ? "Checking answers..."
-                  : currentIndex === totalCount - 1
+                : currentIndex === totalCount - 1
                   ? "Generate project brief"
                   : "Continue"}
               <span aria-hidden="true">→</span>
