@@ -11,8 +11,8 @@ ProjectScope helps software companies, agencies, and product studios turn an ini
 - Loads a validated company configuration from FastAPI.
 - Presents one relevant question at a time.
 - Supports single-select, multi-select, short text, long text, and boolean answers.
-- Uses conditional rules so visitors only see relevant follow-up questions.
-- Validates answers on the backend and clears obsolete answers when a branch changes.
+- Resolves conditional visibility locally from the loaded configuration, so typing and selecting answers do not trigger background API calls.
+- Removes obsolete answers immediately when a visitor changes project branches; the backend revalidates the complete answer set before generating the brief.
 - Generates an editable pre-discovery brief from supplied answers.
 - Lists unanswered optional questions instead of inventing missing information.
 - Exports Markdown and provides a print-ready PDF workflow.
@@ -96,10 +96,16 @@ python -m pip install -e ".[dev]"
 uvicorn app.main:app --reload
 ~~~
 
-Run tests from the backend directory:
+Run backend tests from the backend directory:
 
 ~~~bash
 pytest
+~~~
+
+Run frontend conditional-rule tests from the frontend directory:
+
+~~~bash
+npm test
 ~~~
 
 ### Run the frontend directly
@@ -126,7 +132,7 @@ The frontend reads these Vite environment variables (see frontend/.env.example):
 | POST | /v1/configurations/{configuration_id}/evaluate | Evaluate answer validity and conditional visibility |
 | POST | /v1/configurations/{configuration_id}/brief | Generate a structured pre-discovery brief |
 
-The evaluation response contains question IDs and completion state. The brief response contains the submitted answers formatted for review. Neither endpoint persists visitor answers.
+The evaluation endpoint is available for API consumers that need server-side visibility and completion results. The standalone questionnaire resolves the same deterministic visibility rules locally during interaction; it does not call the evaluation endpoint as the visitor types or moves between questions. The brief endpoint performs authoritative server-side answer validation before creating the output. Neither endpoint persists visitor answers.
 
 Example evaluation request:
 
@@ -244,7 +250,8 @@ Do not use wildcard CORS origins in production.
 ## Data handling and privacy boundaries
 
 - Answers are held in React state for the current browser session.
-- Evaluation and brief-generation requests are processed in the API process; there is no database or application-level answer persistence.
+- Conditional visibility and obsolete-answer pruning run locally against the loaded configuration; typing and selecting choices do not generate API requests.
+- The final answer set is sent to the brief endpoint once, where the backend revalidates answer types, configured options, visibility, and required fields. There is no database or application-level answer persistence.
 - The brief remains in the browser unless the visitor exports it or explicitly submits it.
 - The optional handoff goes directly to the configured company endpoint after consent.
 - The company is responsible for the destination's retention, privacy notice, access controls, and CORS policy.
