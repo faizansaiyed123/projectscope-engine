@@ -227,11 +227,17 @@ Vercel builds the standalone demo and the embeddable bundle in the same build.
 
 ### Render — backend
 
-1. Create a Web Service from the GitHub repository.
-2. Choose Docker as the runtime.
-3. Set the Dockerfile path to backend/Dockerfile.
-4. Set the health check path to /health.
-5. Set CORS_ORIGINS to the exact deployed frontend origin (and any intended embed host origins).
+The repository includes a root-level render.yaml Blueprint for the FastAPI service.
+
+1. In the Render Dashboard, choose **New → Blueprint** and connect this GitHub repository.
+2. Render detects render.yaml and previews a Docker web service named projectscope-api.
+3. Supply CORS_ORIGINS when prompted. Use the exact deployed Vercel origin and any explicitly approved embed host origins; do not enter a wildcard.
+4. Review the Blueprint plan and create the service.
+5. Wait for the /health check to pass, then copy the service's onrender.com URL into VITE_API_BASE_URL in the Vercel project and redeploy the frontend.
+
+The Blueprint sets backend as the service root directory and uses the separate backend/Dockerfile. It does not create a database or ask for unnecessary secrets.
+
+For a manual alternative, create a Docker Web Service from the repository with Root Directory backend, Dockerfile Path ./Dockerfile, Docker Context Directory ., and health check path /health.
 
 Do not use wildcard CORS origins in production.
 

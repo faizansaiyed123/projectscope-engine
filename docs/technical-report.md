@@ -171,10 +171,7 @@ Build-time variables:
 
 ### Backend
 
-Deploy backend/Dockerfile to Render. Configure:
-
-- CORS_ORIGINS — exact allowed frontend and embed host origins.
-- Health check path /health.
+The repository includes a Render Blueprint (render.yaml) for the Docker-based FastAPI service. It uses backend as the root directory, backend/Dockerfile as its Dockerfile, and /health as its health check. The Blueprint requests CORS_ORIGINS during initial service creation so the exact frontend origin can be entered without committing a deployment-specific domain.
 
 Docker Compose runs both services locally.
 
