@@ -5,6 +5,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
+from .briefs import (
+    IncompleteBriefError,
+    ProjectBrief,
+    generate_project_brief,
+)
 from .configuration import CompanyConfig, load_configuration
 from .discovery import AnswerValidationError, DiscoveryEvaluation, evaluate_discovery
 
@@ -109,3 +114,35 @@ def evaluate_configuration(
         ) from exc
 
     return DiscoveryEvaluationResponse.from_evaluation(evaluation)
+
+
+@app.post(
+    "/v1/configurations/{configuration_id}/brief",
+    response_model=ProjectBrief,
+    tags=["briefs"],
+)
+def create_project_brief(
+    configuration_id: str,
+    request: DiscoveryEvaluationRequest,
+) -> ProjectBrief:
+    try:
+        configuration = load_configuration(configuration_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Configuration not found.") from exc
+
+    try:
+        return generate_project_brief(configuration, request.answers)
+    except AnswerValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=[issue.__dict__ for issue in exc.issues],
+        ) from exc
+    except IncompleteBriefError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "required_answers_missing",
+                "question_ids": list(exc.question_ids),
+                "message": "Complete all required questions before generating a brief.",
+            },
+        ) from exc

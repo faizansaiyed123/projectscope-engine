@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 AnswerType = Literal[
     "single_select",
@@ -75,9 +75,16 @@ class CompanyConfig(ConfigModel):
     project_types: list[ProjectType] = Field(min_length=1)
     questions: list[Question] = Field(min_length=1)
     privacy_notice: str = Field(min_length=1)
+    submission_endpoint: HttpUrl | None = None
 
     @model_validator(mode="after")
     def validate_references(self) -> "CompanyConfig":
+        if (
+            self.submission_endpoint is not None
+            and self.submission_endpoint.scheme != "https"
+        ):
+            raise ValueError("Submission endpoints must use HTTPS.")
+
         project_type_ids = [project_type.id for project_type in self.project_types]
         question_ids = [question.id for question in self.questions]
 
