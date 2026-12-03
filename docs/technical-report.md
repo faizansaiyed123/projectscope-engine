@@ -189,9 +189,12 @@ Verified CI results:
 - Frontend: TypeScript strict type-check passed.
 - Standalone application: Vite production build passed.
 - Embeddable Web Component: Vite production build passed.
+- Docker Compose: configuration validation passed.
+- Backend Docker image: build passed.
+- Frontend Docker image: build passed.
 
-The successful workflow is available at:
-https://github.com/faizansaiyed123/projectscope-engine/actions/runs/47038096752
+The successful source and container verification workflow is available at:
+https://github.com/faizansaiyed123/projectscope-engine/actions/runs/47038443512
 
 The backend job reported one Starlette deprecation warning related to the httpx-based TestClient integration. The frontend widget build reported a deprecation warning for Rollup's inlineDynamicImports option. Neither warning caused the CI run to fail and both should be reviewed during maintenance.
 

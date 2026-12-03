@@ -54,7 +54,7 @@ projectscope-engine/
 └── compose.yaml
 ~~~
 
-Frontend and backend are separate deployable applications with independent Dockerfiles.
+Frontend and backend are separate deployable applications with independent Dockerfiles. GitHub Actions verifies the backend tests, frontend application and widget builds, Docker Compose configuration, and both Docker image builds.
 
 ## Technology
 
