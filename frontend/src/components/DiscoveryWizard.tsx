@@ -393,7 +393,13 @@ export function DiscoveryWizard({
               className="button button--secondary"
               type="button"
               onClick={handleBack}
-              disabled={currentIndex === 0 || !currentQuestion || isEvaluating || isGeneratingBrief}
+              disabled={
+                currentIndex === 0 ||
+                !currentQuestion ||
+                isEvaluating ||
+                isContinuing ||
+                isGeneratingBrief
+              }
             >
               <span aria-hidden="true">←</span>
               Back
