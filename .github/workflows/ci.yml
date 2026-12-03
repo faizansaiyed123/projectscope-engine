@@ -53,3 +53,26 @@ jobs:
 
       - name: Type-check and build the app and widget
         run: npm run build
+
+
+  containers:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build backend image
+        run: docker build --tag projectscope-backend:ci --file backend/Dockerfile backend
+
+      - name: Build frontend image
+        run: >-
+          docker build
+          --build-arg VITE_API_BASE_URL=https://api.example.invalid
+          --build-arg VITE_COMPANY_CONFIG_ID=cynbit
+          --tag projectscope-frontend:ci
+          --file frontend/Dockerfile
+          frontend
