@@ -51,6 +51,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Test local conditional visibility and answer pruning
+        run: npm test
+
       - name: Type-check and build the app and widget
         run: npm run build
 
