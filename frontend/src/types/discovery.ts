@@ -49,6 +49,7 @@ export interface CompanyConfiguration {
   project_types: ProjectType[];
   questions: DiscoveryQuestion[];
   privacy_notice: string;
+  submission_endpoint: string | null;
 }
 
 export interface DiscoveryEvaluation {
@@ -58,4 +59,32 @@ export interface DiscoveryEvaluation {
   missing_required_question_ids: string[];
   answered_question_ids: string[];
   can_continue: boolean;
+}
+
+export interface BriefSection {
+  question_id: string;
+  label: string;
+  answer_type: string;
+  value: string | null;
+  status: "confirmed" | "needs_clarification";
+}
+
+export interface OpenQuestion {
+  question_id: string;
+  label: string;
+  reason: string;
+}
+
+export interface ProjectBrief {
+  configuration_id: string;
+  schema_version: string;
+  company_name: string;
+  title: string;
+  project_type_id: string;
+  project_type_label: string;
+  summary: string;
+  sections: BriefSection[];
+  open_questions: OpenQuestion[];
+  assumptions: string[];
+  estimation_notice: string;
 }

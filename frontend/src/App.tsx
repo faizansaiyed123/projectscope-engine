@@ -3,9 +3,19 @@ import { DiscoveryWizard } from "./components/DiscoveryWizard";
 import { getCompanyConfiguration } from "./services/discovery";
 import type { CompanyConfiguration } from "./types/discovery";
 
-const configurationId = import.meta.env.VITE_COMPANY_CONFIG_ID || "cynbit";
+const defaultConfigurationId =
+  import.meta.env.VITE_COMPANY_CONFIG_ID || "cynbit";
+const defaultApiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
-function App() {
+export interface AppProps {
+  configurationId?: string;
+  apiBaseUrl?: string;
+}
+
+function App({
+  configurationId = defaultConfigurationId,
+  apiBaseUrl = defaultApiBaseUrl,
+}: AppProps) {
   const [configuration, setConfiguration] =
     useState<CompanyConfiguration | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -18,7 +28,7 @@ function App() {
     setIsLoading(true);
     setLoadError(null);
 
-    getCompanyConfiguration(configurationId, controller.signal)
+    getCompanyConfiguration(configurationId, controller.signal, apiBaseUrl)
       .then(setConfiguration)
       .catch((error: unknown) => {
         if (controller.signal.aborted) {
@@ -38,7 +48,7 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [retryCount]);
+  }, [configurationId, apiBaseUrl, retryCount]);
 
   if (isLoading) {
     return (
@@ -69,7 +79,9 @@ function App() {
     );
   }
 
-  return <DiscoveryWizard configuration={configuration} />;
+  return (
+    <DiscoveryWizard configuration={configuration} apiBaseUrl={apiBaseUrl} />
+  );
 }
 
 export default App;

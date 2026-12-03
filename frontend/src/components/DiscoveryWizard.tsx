@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pruneHiddenAnswers } from "../lib/answers";
-import { evaluateDiscovery } from "../services/discovery";
+import { evaluateDiscovery, generateProjectBrief } from "../services/discovery";
 import type {
   AnswerMap,
   AnswerValue,
   CompanyConfiguration,
   DiscoveryEvaluation,
   DiscoveryQuestion,
+  ProjectBrief,
 } from "../types/discovery";
+import { BriefReview } from "./BriefReview";
 import { QuestionField } from "./QuestionField";
 
 interface DiscoveryWizardProps {
   configuration: CompanyConfiguration;
+  apiBaseUrl?: string;
 }
 
 function BrandMark() {
@@ -21,55 +24,6 @@ function BrandMark() {
       <span />
       <span />
     </span>
-  );
-}
-
-function CompletionPanel({
-  answeredCount,
-  onEdit,
-  onRestart,
-}: {
-  answeredCount: number;
-  onEdit: () => void;
-  onRestart: () => void;
-}) {
-  return (
-    <section className="completion-panel" aria-labelledby="completion-title">
-      <div className="completion-icon" aria-hidden="true">
-        <span>✓</span>
-      </div>
-      <p className="eyebrow">DISCOVERY COMPLETE</p>
-      <h1 id="completion-title">You have a clearer starting point.</h1>
-      <p className="completion-copy">
-        Your answers have been checked for completeness. This prototype has not
-        generated a project brief or sent your details to the company.
-      </p>
-      <div className="completion-stats">
-        <div>
-          <strong>{answeredCount}</strong>
-          <span>Questions answered</span>
-        </div>
-        <div>
-          <strong>0</strong>
-          <span>Details submitted</span>
-        </div>
-      </div>
-      <div className="privacy-callout">
-        <span className="privacy-symbol" aria-hidden="true">i</span>
-        <p>
-          Your answers were used to guide and validate this session only. They
-          are not saved by this prototype.
-        </p>
-      </div>
-      <div className="completion-actions">
-        <button className="button button--secondary" onClick={onEdit} type="button">
-          Edit answers
-        </button>
-        <button className="button button--primary" onClick={onRestart} type="button">
-          Start again
-        </button>
-      </div>
-    </section>
   );
 }
 
@@ -83,13 +37,17 @@ function getQuestionProgress(
   return index >= 0 ? index : 0;
 }
 
-export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
+export function DiscoveryWizard({
+  configuration,
+  apiBaseUrl,
+}: DiscoveryWizardProps) {
   const [answers, setAnswers] = useState<AnswerMap>({});
   const [evaluation, setEvaluation] = useState<DiscoveryEvaluation | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(true);
   const [evaluationError, setEvaluationError] = useState<string | null>(null);
   const [currentQuestionId, setCurrentQuestionId] = useState("project_type");
-  const [isComplete, setIsComplete] = useState(false);
+  const [generatedBrief, setGeneratedBrief] = useState<ProjectBrief | null>(null);
+  const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const requestSequence = useRef(0);
@@ -101,7 +59,12 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
       setIsEvaluating(true);
       setEvaluationError(null);
 
-      evaluateDiscovery(configuration.id, answers, controller.signal)
+      evaluateDiscovery(
+        configuration.id,
+        answers,
+        controller.signal,
+        apiBaseUrl,
+      )
         .then((result) => {
           if (sequence === requestSequence.current) {
             setEvaluation(result);
@@ -126,7 +89,7 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [configuration.id, answers, retryCount]);
+  }, [configuration.id, answers, apiBaseUrl, retryCount]);
 
   const visibleQuestions = useMemo(() => {
     if (!evaluation) {
@@ -143,10 +106,9 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
   const isCurrentRequiredMissing =
     currentQuestion?.required === true &&
     evaluation?.missing_required_question_ids.includes(currentQuestion.id) === true;
-  const progressPercent = isComplete
-    ? 100
-    : visibleQuestions.length > 0
-      ? ((currentIndex + 1) / visibleQuestions.length) * 100
+  const progressPercent =
+    visibleQuestions.length > 0
+      ? ((currentIndex + (generatedBrief ? 1 : 0)) / visibleQuestions.length) * 100
       : 0;
 
   function updateAnswer(questionId: string, value: AnswerValue) {
@@ -157,7 +119,7 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
 
     setIsEvaluating(true);
     setAnswers(nextAnswers);
-    setIsComplete(false);
+    setGeneratedBrief(null);
     setNavigationError(null);
   }
 
@@ -168,8 +130,8 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
     }
   }
 
-  function handleContinue() {
-    if (!currentQuestion || !evaluation || isEvaluating) {
+  async function handleContinue() {
+    if (!currentQuestion || !evaluation || isEvaluating || isGeneratingBrief) {
       return;
     }
 
@@ -194,26 +156,56 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
       if (firstMissing) {
         setCurrentQuestionId(firstMissing.id);
         setNavigationError("A required answer is still missing.");
-        return;
       }
+      return;
     }
 
-    setIsComplete(true);
+    setIsGeneratingBrief(true);
     setNavigationError(null);
+
+    try {
+      const brief = await generateProjectBrief(
+        configuration.id,
+        answers,
+        undefined,
+        apiBaseUrl,
+      );
+      setGeneratedBrief(brief);
+    } catch (error) {
+      setNavigationError(
+        error instanceof Error
+          ? error.message
+          : "The project brief could not be generated. Please try again.",
+      );
+    } finally {
+      setIsGeneratingBrief(false);
+    }
   }
 
-  function handleEdit() {
-    setIsComplete(false);
-    setCurrentQuestionId(visibleQuestions[0]?.id ?? "project_type");
-    setNavigationError(null);
+  function handleEditBrief() {
+    setGeneratedBrief(null);
+    setCurrentQuestionId(
+      visibleQuestions[visibleQuestions.length - 1]?.id ?? "project_type",
+    );
   }
 
   function handleRestart() {
     setIsEvaluating(true);
     setAnswers({});
     setCurrentQuestionId("project_type");
-    setIsComplete(false);
+    setGeneratedBrief(null);
     setNavigationError(null);
+  }
+
+  if (generatedBrief) {
+    return (
+      <BriefReview
+        brief={generatedBrief}
+        submissionEndpoint={configuration.submission_endpoint}
+        onBack={handleEditBrief}
+        onRestart={handleRestart}
+      />
+    );
   }
 
   const answeredCount = evaluation?.answered_question_ids.length ?? 0;
@@ -233,7 +225,7 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
           <span className="topbar-divider" />
           <span className="secure-label">
             <span className="secure-dot" />
-            No account needed
+            Answers stay in this session
           </span>
         </div>
       </header>
@@ -271,7 +263,7 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
                 <span className="point-number">03</span>
                 <div>
                   <strong>Clear next steps</strong>
-                  <p>See what is covered and what still needs detail.</p>
+                  <p>Review a structured, editable pre-discovery brief.</p>
                 </div>
               </div>
             </div>
@@ -283,110 +275,103 @@ export function DiscoveryWizard({ configuration }: DiscoveryWizardProps) {
         </aside>
 
         <section className="form-panel" aria-label="Project discovery questions">
-          {isComplete ? (
-            <CompletionPanel
-              answeredCount={answeredCount}
-              onEdit={handleEdit}
-              onRestart={handleRestart}
-            />
-          ) : (
-            <>
-              <div className="form-panel-heading">
-                <div>
-                  <p className="eyebrow">LET'S GET TO KNOW YOUR PROJECT</p>
-                  <h2>A little context goes a long way.</h2>
-                </div>
-                <div className="step-counter" aria-live="polite">
-                  <strong>{String(currentIndex + 1).padStart(2, "0")}</strong>
-                  <span>/ {String(totalCount).padStart(2, "0")}</span>
-                </div>
-              </div>
+          <div className="form-panel-heading">
+            <div>
+              <p className="eyebrow">LET'S GET TO KNOW YOUR PROJECT</p>
+              <h2>A little context goes a long way.</h2>
+            </div>
+            <div className="step-counter" aria-live="polite">
+              <strong>{String(currentIndex + 1).padStart(2, "0")}</strong>
+              <span>/ {String(totalCount).padStart(2, "0")}</span>
+            </div>
+          </div>
 
-              <div
-                className="progress-track"
-                role="progressbar"
-                aria-label="Discovery progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progressPercent)}
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-label="Discovery progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progressPercent)}
+          >
+            <span style={{ width: `${progressPercent}%` }} />
+          </div>
+
+          {evaluationError && (
+            <div className="inline-error" role="alert">
+              <p>{evaluationError}</p>
+              <button
+                className="text-button"
+                onClick={() => setRetryCount((count) => count + 1)}
+                type="button"
               >
-                <span style={{ width: `${progressPercent}%` }} />
-              </div>
-
-              {evaluationError && (
-                <div className="inline-error" role="alert">
-                  <p>{evaluationError}</p>
-                  <button
-                    className="text-button"
-                    onClick={() => setRetryCount((count) => count + 1)}
-                    type="button"
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
-
-              {currentQuestion ? (
-                <div className="question-area" key={currentQuestion.id}>
-                  <div className="question-step-label">
-                    QUESTION {String(currentIndex + 1).padStart(2, "0")}
-                  </div>
-                  <QuestionField
-                    question={currentQuestion}
-                    value={currentAnswer}
-                    onChange={(value) => updateAnswer(currentQuestion.id, value)}
-                  />
-                </div>
-              ) : (
-                <div className="loading-questions" role="status">
-                  <span className="loading-spinner" />
-                  <span>Preparing your questions...</span>
-                </div>
-              )}
-
-              {navigationError && (
-                <p className="navigation-error" role="alert">
-                  {navigationError}
-                </p>
-              )}
-
-              <div className="form-navigation">
-                <button
-                  className="button button--secondary"
-                  type="button"
-                  onClick={handleBack}
-                  disabled={currentIndex === 0 || !currentQuestion || isEvaluating}
-                >
-                  <span aria-hidden="true">←</span>
-                  Back
-                </button>
-                <button
-                  className="button button--primary"
-                  type="button"
-                  onClick={handleContinue}
-                  disabled={
-                    !currentQuestion ||
-                    isEvaluating ||
-                    evaluationError !== null ||
-                    (currentQuestion.required && isCurrentRequiredMissing)
-                  }
-                >
-                  {currentIndex === totalCount - 1 ? "Finish discovery" : "Continue"}
-                  <span aria-hidden="true">→</span>
-                </button>
-              </div>
-
-              <p className="form-footnote">
-                You can move back and update your answers at any time.
-              </p>
-            </>
+                Retry
+              </button>
+            </div>
           )}
+
+          {currentQuestion ? (
+            <div className="question-area" key={currentQuestion.id}>
+              <div className="question-step-label">
+                QUESTION {String(currentIndex + 1).padStart(2, "0")}
+              </div>
+              <QuestionField
+                question={currentQuestion}
+                value={currentAnswer}
+                onChange={(value) => updateAnswer(currentQuestion.id, value)}
+              />
+            </div>
+          ) : (
+            <div className="loading-questions" role="status">
+              <span className="loading-spinner" />
+              <span>Preparing your questions...</span>
+            </div>
+          )}
+
+          {navigationError && (
+            <p className="navigation-error" role="alert">
+              {navigationError}
+            </p>
+          )}
+
+          <div className="form-navigation">
+            <button
+              className="button button--secondary"
+              type="button"
+              onClick={handleBack}
+              disabled={currentIndex === 0 || !currentQuestion || isEvaluating || isGeneratingBrief}
+            >
+              <span aria-hidden="true">←</span>
+              Back
+            </button>
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={handleContinue}
+              disabled={
+                !currentQuestion ||
+                isEvaluating ||
+                isGeneratingBrief ||
+                evaluationError !== null ||
+                (currentQuestion.required && isCurrentRequiredMissing)
+              }
+            >
+              {isGeneratingBrief
+                ? "Preparing brief..."
+                : currentIndex === totalCount - 1
+                  ? "Generate project brief"
+                  : "Continue"}
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <p className="form-footnote">
+            You can move back and update your answers at any time.
+          </p>
 
           <div className="form-bottomline">
             <span>POWERED BY PROJECTSCOPE ENGINE</span>
-            <span>
-              {answeredCount} of {totalCount} answered
-            </span>
+            <span>{answeredCount} of {totalCount} answered</span>
           </div>
         </section>
       </main>
