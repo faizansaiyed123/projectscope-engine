@@ -1,82 +1,110 @@
 # ProjectScope Engine
 
-An embeddable, configurable project discovery and pre-discovery brief engine for software companies, agencies, and product studios.
+**Embeddable project discovery and pre-discovery brief engine**
 
-> **Status:** In development. The repository currently includes a configurable, backend-validated discovery questionnaire. Project brief generation, export, and company submission are not implemented yet.
+ProjectScope helps software companies, agencies, and product studios turn an initial enquiry into a structured, editable project brief. It uses company-specific JSON configuration, deterministic rules, and a reusable React Web Component.
 
-## Purpose
+> **Assessment preview:** The first example profile is based on publicly presented Cynbit service areas. This independent prototype is not connected to or endorsed by Cynbit.
 
-ProjectScope helps a prospective client explain a business problem through a guided sequence of relevant questions. The same engine can be configured for different software companies, agencies, and product studios.
+## What it does
 
-The first demonstration uses a Cynbit-oriented configuration. This is an independent preview and is not connected to or endorsed by Cynbit.
+- Loads a validated company configuration from FastAPI.
+- Presents one relevant question at a time.
+- Supports single-select, multi-select, short text, long text, and boolean answers.
+- Uses conditional rules so visitors only see relevant follow-up questions.
+- Validates answers on the backend and clears obsolete answers when a branch changes.
+- Generates an editable pre-discovery brief from supplied answers.
+- Lists unanswered optional questions instead of inventing missing information.
+- Exports Markdown and provides a print-ready PDF workflow.
+- Supports an optional, consent-based handoff directly to a company's HTTPS endpoint.
+- Builds as a standalone page and as an embeddable Custom Element with Shadow DOM style isolation.
 
-## Product principles
+The engine does not generate project costs, delivery dates, feasibility claims, or a final technical specification.
 
-- Ask questions relevant to the selected project type.
-- Keep confirmed answers and missing information distinct.
-- Never invent project cost, delivery dates, feasibility, or technical requirements.
-- Let visitors move backwards and edit answers.
-- Remove answers from conditional branches that no longer apply.
-- Do not persist or submit visitor answers during this prototype.
+## Repository structure
+
+~~~text
+projectscope-engine/
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── lib/
+│   │   ├── services/
+│   │   ├── types/
+│   │   ├── App.tsx
+│   │   └── widget.tsx
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── vite.widget.config.ts
+├── backend/
+│   ├── app/
+│   │   ├── briefs/
+│   │   ├── configuration/
+│   │   ├── configurations/
+│   │   ├── discovery/
+│   │   └── main.py
+│   ├── tests/
+│   ├── Dockerfile
+│   └── pyproject.toml
+├── docs/
+│   └── technical-report.md
+├── .github/workflows/
+│   └── ci.yml
+└── compose.yaml
+~~~
+
+Frontend and backend are separate deployable applications with independent Dockerfiles.
 
 ## Technology
 
 | Area | Technology |
 | --- | --- |
-| Frontend | React 19, TypeScript 7, and Vite 8 |
-| Backend | Python 3.13 and FastAPI |
-| Validation | Pydantic |
-| Discovery configuration | Versioned JSON |
+| Frontend | React 19, TypeScript 7, Vite 8 |
+| Embedding | Custom Element and Shadow DOM |
+| Backend | Python 3.13, FastAPI |
+| Schema validation | Pydantic |
+| Configuration | Versioned JSON |
 | Backend tests | Pytest |
-| Local environment | Separate Dockerfiles with Docker Compose |
-| Frontend hosting | Vercel |
-| Backend hosting | Render |
+| Local orchestration | Docker Compose |
+| Frontend deployment | Vercel |
+| Backend deployment | Render |
 
-The frontend and backend live in separate top-level directories and have independent Dockerfiles.
+## Run locally
 
-## Current functionality
-
-- Loads a company-specific discovery configuration from the backend.
-- Renders single-select, multi-select, short-text, long-text, and boolean questions.
-- Evaluates conditional question visibility through the backend API.
-- Shows one applicable question at a time with progress and back/continue navigation.
-- Validates required answers and configured options.
-- Clears answers when their conditional question is no longer visible.
-- Provides an explicit completion state without saving or submitting project details.
-
-## API
-
-- GET /health — service health.
-- GET /v1/configurations/{configuration_id} — retrieve a validated company configuration.
-- POST /v1/configurations/{configuration_id}/evaluate — evaluate current answers against the configuration.
-
-The evaluation endpoint returns question IDs and completion state only. It does not echo answer text or persist visitor answers.
-
-## Run locally with Docker
-
-From the repository root:
+Start both services from the repository root:
 
 ~~~bash
 docker compose up --build
 ~~~
 
-- Frontend: http://localhost:8080
-- Backend health check: http://localhost:8000/health
-- Interactive API documentation: http://localhost:8000/docs
+- Frontend preview: http://localhost:8080
+- Backend health: http://localhost:8000/health
+- OpenAPI documentation: http://localhost:8000/docs
 
-Stop the services with docker compose down.
+Stop the containers with:
 
-## Run the backend tests
+~~~bash
+docker compose down
+~~~
+
+### Run the backend directly
 
 ~~~bash
 cd backend
 python -m pip install -e ".[dev]"
+uvicorn app.main:app --reload
+~~~
+
+Run tests from the backend directory:
+
+~~~bash
 pytest
 ~~~
 
-## Run the frontend in development
+### Run the frontend directly
 
-Start the backend separately, then run:
+In a separate terminal:
 
 ~~~bash
 cd frontend
@@ -84,18 +112,143 @@ npm install
 npm run dev
 ~~~
 
-Environment variables are documented in frontend/.env.example:
+The frontend reads these Vite environment variables (see frontend/.env.example):
 
-- VITE_API_BASE_URL — backend API base URL.
-- VITE_COMPANY_CONFIG_ID — company configuration to load; defaults to cynbit.
+- VITE_API_BASE_URL — FastAPI base URL.
+- VITE_COMPANY_CONFIG_ID — company profile ID; defaults to cynbit.
+
+## API
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | /health | Health check |
+| GET | /v1/configurations/{configuration_id} | Load validated company configuration |
+| POST | /v1/configurations/{configuration_id}/evaluate | Evaluate answer validity and conditional visibility |
+| POST | /v1/configurations/{configuration_id}/brief | Generate a structured pre-discovery brief |
+
+The evaluation response contains question IDs and completion state. The brief response contains the submitted answers formatted for review. Neither endpoint persists visitor answers.
+
+Example evaluation request:
+
+~~~bash
+curl -X POST http://localhost:8000/v1/configurations/cynbit/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{"answers":{"project_type":"ai-automation"}}'
+~~~
+
+Example brief request:
+
+~~~bash
+curl -X POST http://localhost:8000/v1/configurations/cynbit/brief \
+  -H "Content-Type: application/json" \
+  -d '{
+    "answers": {
+      "project_type": "ai-automation",
+      "business_problem": "Customer requests require repeated manual triage.",
+      "current_workflow": "A team member reviews each request manually.",
+      "users": "Customer support team",
+      "desired_outcome": "Reduce repetitive triage work.",
+      "ai_workflow": "Classify incoming requests and suggest a response."
+    }
+  }'
+~~~
+
+The brief endpoint rejects invalid answers and incomplete required fields with HTTP 422. Unknown configurations return HTTP 404.
+
+## Company configuration
+
+Company-specific content lives in backend/app/configurations/.
+
+Included examples:
+
+- cynbit.json — service areas reflecting Cynbit's public website.
+- studio-example.json — a generic software studio profile proving the same engine can be reused.
+
+A configuration defines the company name, project types, ordered questions, answer types, option sets, required status, conditional visibility, privacy notice, and an optional submission endpoint.
+
+Conditions can use equals, not_equals, contains, and in. Multiple conditions on a question use AND logic. Conditions must reference earlier questions and must be compatible with the controlling question's answer type.
+
+### Company-owned submission endpoint
+
+A company can optionally set submission_endpoint in its configuration:
+
+~~~json
+{
+  "submission_endpoint": "https://intake.example.com/projectscope"
+}
+~~~
+
+The endpoint must use HTTPS. The browser sends the contact details and edited brief directly to this configured destination only after the visitor explicitly checks the consent control.
+
+The destination must accept a JSON POST and allow the website origin through CORS. The expected payload contains:
+
+- source
+- configuration_id
+- contact (full_name, email, and optional company)
+- brief (the editable pre-discovery brief)
+- consent_recorded
+
+No default endpoint is supplied for the Cynbit or studio example configuration. This prevents the assessment preview from sending visitor details to an unverified destination.
+
+## Embed on another website
+
+The standard frontend build creates the standalone application in frontend/dist/ and the Web Component bundle at frontend/dist/widget/projectscope-widget.js.
+
+After deployment, add the following to a host page:
+
+~~~html
+<script
+  type="module"
+  src="https://YOUR-VERCEL-DOMAIN/widget/projectscope-widget.js"
+></script>
+
+<projectscope-widget
+  config-id="studio-example"
+  api-base-url="https://YOUR-RENDER-BACKEND.onrender.com"
+></projectscope-widget>
+~~~
+
+The widget reads config-id and api-base-url attributes. Shadow DOM keeps the widget's styles separate from the host page.
+
+For production embedding, add the host website's exact origin to the backend CORS_ORIGINS environment variable. If a company configures its own submission endpoint, that endpoint must separately allow the host website origin.
 
 ## Deployment
 
-- **Vercel:** set the project root to frontend. Configure VITE_API_BASE_URL and VITE_COMPANY_CONFIG_ID as build environment variables.
-- **Render:** deploy backend/Dockerfile. Set CORS_ORIGINS to the deployed frontend origin.
+### Vercel — frontend
+
+1. Import the GitHub repository.
+2. Set the project Root Directory to frontend.
+3. Use npm run build as the build command.
+4. Set the output directory to dist.
+5. Set VITE_API_BASE_URL to the deployed Render backend URL.
+6. Set VITE_COMPANY_CONFIG_ID to cynbit for the assessment preview, or another configuration ID.
+
+Vercel builds the standalone demo and the embeddable bundle in the same build.
+
+### Render — backend
+
+1. Create a Web Service from the GitHub repository.
+2. Choose Docker as the runtime.
+3. Set the Dockerfile path to backend/Dockerfile.
+4. Set the health check path to /health.
+5. Set CORS_ORIGINS to the exact deployed frontend origin (and any intended embed host origins).
 
 Do not use wildcard CORS origins in production.
 
-## Development approach
+## Data handling and privacy boundaries
 
-Work is organized into small, reviewable changes. Each change should have a focused purpose, appropriate tests, and a descriptive commit message. Avoid unrelated refactoring and unnecessary dependencies.
+- Answers are held in React state for the current browser session.
+- Evaluation and brief-generation requests are processed in the API process; there is no database or application-level answer persistence.
+- The brief remains in the browser unless the visitor exports it or explicitly submits it.
+- The optional handoff goes directly to the configured company endpoint after consent.
+- The company is responsible for the destination's retention, privacy notice, access controls, and CORS policy.
+
+Do not enter passwords, access tokens, secrets, or other credentials into a project discovery form.
+
+## Scope boundaries
+
+Not included in this assessment prototype: company accounts, a hosted multi-tenant SaaS dashboard, billing, CRM marketplace integrations, long-term answer storage, AI-generated estimates, or autonomous agents.
+
+## Assessment documentation
+
+See docs/technical-report.md for the problem statement, website analysis, architecture, implementation approach, validation strategy, results, and limitations.

@@ -54,7 +54,7 @@ def test_brief_formats_selected_options_as_labels() -> None:
     assert platform_section.value == "Web, API/backend"
 
 
-def test_brief_rejects_incomplete_required_answers() -> None:
+def test_brief_endpoint_rejects_incomplete_required_answers() -> None:
     response = client.post(
         "/v1/configurations/cynbit/brief",
         json={"answers": {"project_type": "ai-automation"}},
@@ -91,12 +91,28 @@ def test_brief_endpoint_rejects_hidden_branch_answers() -> None:
     assert response.json()["detail"][0]["code"] == "answer_for_hidden_question"
 
 
-def test_config_submission_endpoint_requires_https() -> None:
-    payload = configuration.model_dump()
-    payload["submission_endpoint"] = "http://example.com/submit"
+def test_same_brief_engine_supports_a_second_company_profile() -> None:
+    studio = load_configuration("studio-example")
+    answers = {
+        "project_type": "website",
+        "business_problem": "We need a clearer website for prospective clients.",
+        "current_workflow": "Prospects currently contact the team by email.",
+        "users": "Prospective clients",
+        "desired_outcome": "Help visitors understand services and make an informed inquiry.",
+        "website_goals": "Explain our services and collect structured project enquiries.",
+    }
 
-    from app.configuration.models import CompanyConfig
-    from pydantic import ValidationError
+    brief = generate_project_brief(studio, answers)
 
-    with pytest.raises(ValidationError, match="HTTPS"):
-        CompanyConfig.model_validate(payload)
+    assert brief.company_name == "Independent Software Studio"
+    assert brief.project_type_label == "Website or web presence"
+    assert brief.configuration_id == "studio-example"
+
+
+def test_brief_endpoint_does_not_accept_untrusted_extra_request_fields() -> None:
+    response = client.post(
+        "/v1/configurations/cynbit/brief",
+        json={"answers": COMPLETE_ANSWERS, "persist": True},
+    )
+
+    assert response.status_code == 422

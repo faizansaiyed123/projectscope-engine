@@ -1,0 +1,105 @@
+{
+  "id": "studio-example",
+  "schema_version": "1.0",
+  "company_name": "Independent Software Studio",
+  "privacy_notice": "Your answers are processed in this session to prepare a pre-discovery brief. This sample profile does not save or submit your details. Do not include passwords, secrets, or other sensitive credentials.",
+  "project_types": [
+    {"id": "website", "label": "Website or web presence", "description": "Create or improve a marketing site, customer portal, or content-driven website."},
+    {"id": "digital-product", "label": "Digital product or MVP", "description": "Plan a new software product, prototype, or minimum viable product."},
+    {"id": "integration", "label": "API or system integration", "description": "Connect existing services, APIs, data sources, or business systems."},
+    {"id": "workflow-automation", "label": "Workflow automation", "description": "Reduce repetitive work and improve an existing operational process."},
+    {"id": "not-sure", "label": "I need help defining the project", "description": "Start with the problem and clarify the best direction during discovery."}
+  ],
+  "questions": [
+    {
+      "id": "project_type",
+      "label": "What kind of project are you considering?",
+      "description": "Choose the closest starting point. It is fine if you are still exploring.",
+      "answer_type": "single_select",
+      "required": true,
+      "options": [
+        {"value": "website", "label": "Website or web presence"},
+        {"value": "digital-product", "label": "Digital product or MVP"},
+        {"value": "integration", "label": "API or system integration"},
+        {"value": "workflow-automation", "label": "Workflow automation"},
+        {"value": "not-sure", "label": "I need help defining the project"}
+      ]
+    },
+    {
+      "id": "business_problem",
+      "label": "What problem should this project solve?",
+      "description": "Describe the current challenge and why it matters.",
+      "answer_type": "long_text",
+      "required": true
+    },
+    {
+      "id": "current_workflow",
+      "label": "How do you handle this today?",
+      "description": "Share the current process, tools, or workarounds.",
+      "answer_type": "long_text",
+      "required": true
+    },
+    {
+      "id": "users",
+      "label": "Who will use or be affected by the solution?",
+      "answer_type": "short_text",
+      "required": true
+    },
+    {
+      "id": "desired_outcome",
+      "label": "What outcome would make this project successful?",
+      "answer_type": "long_text",
+      "required": true
+    },
+    {
+      "id": "website_goals",
+      "label": "What should the website help visitors do?",
+      "answer_type": "long_text",
+      "visible_when": [
+        {"question_id": "project_type", "operator": "equals", "value": "website"}
+      ]
+    },
+    {
+      "id": "product_platforms",
+      "label": "Which platforms are you considering?",
+      "answer_type": "multi_select",
+      "options": [
+        {"value": "web", "label": "Web application"},
+        {"value": "ios", "label": "iOS"},
+        {"value": "android", "label": "Android"},
+        {"value": "internal", "label": "Internal product"},
+        {"value": "not-decided", "label": "Not decided"}
+      ],
+      "visible_when": [
+        {"question_id": "project_type", "operator": "equals", "value": "digital-product"}
+      ]
+    },
+    {
+      "id": "integration_targets",
+      "label": "Which systems or services need to connect?",
+      "answer_type": "long_text",
+      "visible_when": [
+        {"question_id": "project_type", "operator": "equals", "value": "integration"}
+      ]
+    },
+    {
+      "id": "automation_process",
+      "label": "Which repetitive process should be improved?",
+      "answer_type": "long_text",
+      "visible_when": [
+        {"question_id": "project_type", "operator": "equals", "value": "workflow-automation"}
+      ]
+    },
+    {
+      "id": "existing_systems",
+      "label": "Which existing tools or systems must remain involved?",
+      "answer_type": "long_text"
+    },
+    {
+      "id": "constraints",
+      "label": "Are there constraints we should understand?",
+      "description": "Examples include security, compliance, preferred technologies, hosting, or external dependencies.",
+      "answer_type": "long_text"
+    }
+  ]
+}
