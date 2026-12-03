@@ -182,9 +182,18 @@ Docker Compose runs both services locally.
 
 Backend tests cover health, configuration validation, conditional question evaluation, answer validation, API error handling, brief generation, open-question reporting, and reuse of a second company profile.
 
-The GitHub Actions workflow runs the backend test suite and frontend type-check/build on pushes and pull requests.
+The GitHub Actions workflow ran successfully for the submitted main-branch commit.
 
-The frontend build could not be run in the initial authoring environment because package registry DNS access was unavailable. A green CI build is required before treating the frontend as build-verified.
+Verified CI results:
+- Backend: 37 tests passed on Python 3.13.
+- Frontend: TypeScript strict type-check passed.
+- Standalone application: Vite production build passed.
+- Embeddable Web Component: Vite production build passed.
+
+The successful workflow is available at:
+https://github.com/faizansaiyed123/projectscope-engine/actions/runs/47038096752
+
+The backend job reported one Starlette deprecation warning related to the httpx-based TestClient integration. The frontend widget build reported a deprecation warning for Rollup's inlineDynamicImports option. Neither warning caused the CI run to fail and both should be reviewed during maintenance.
 
 ## 10. Results and limitations
 
