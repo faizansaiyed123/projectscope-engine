@@ -1,60 +1,75 @@
 import { useEffect, useState } from "react";
-import { getHealthStatus } from "./services/health";
+import { DiscoveryWizard } from "./components/DiscoveryWizard";
+import { getCompanyConfiguration } from "./services/discovery";
+import type { CompanyConfiguration } from "./types/discovery";
 
-type ApiState = "checking" | "connected" | "unavailable";
-
-const statusLabels: Record<ApiState, string> = {
-  checking: "Checking backend connection",
-  connected: "Backend connected",
-  unavailable: "Backend unavailable",
-};
+const configurationId = import.meta.env.VITE_COMPANY_CONFIG_ID || "cynbit";
 
 function App() {
-  const [apiState, setApiState] = useState<ApiState>("checking");
+  const [configuration, setConfiguration] =
+    useState<CompanyConfiguration | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    getHealthStatus(controller.signal)
-      .then(() => setApiState("connected"))
-      .catch(() => {
+    setIsLoading(true);
+    setLoadError(null);
+
+    getCompanyConfiguration(configurationId, controller.signal)
+      .then(setConfiguration)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "The discovery experience could not be loaded.",
+        );
+      })
+      .finally(() => {
         if (!controller.signal.aborted) {
-          setApiState("unavailable");
+          setIsLoading(false);
         }
       });
 
     return () => controller.abort();
-  }, []);
+  }, [retryCount]);
 
-  return (
-    <main className="page-shell">
-      <section className="status-panel" aria-labelledby="page-title">
-        <p className="eyebrow">PROJECT DISCOVERY, MADE CLEARER</p>
-        <div className="brand-mark" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+  if (isLoading) {
+    return (
+      <main className="state-screen" aria-live="polite">
+        <span className="loading-spinner" />
+        <p>Preparing your project discovery...</p>
+      </main>
+    );
+  }
+
+  if (loadError || !configuration) {
+    return (
+      <main className="state-screen">
+        <div className="state-card">
+          <span className="state-icon" aria-hidden="true">!</span>
+          <p className="eyebrow">CONNECTION ISSUE</p>
+          <h1>We couldn't load this discovery experience.</h1>
+          <p>{loadError ?? "The company configuration is unavailable."}</p>
+          <button
+            className="button button--primary"
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Try again
+          </button>
         </div>
-        <h1 id="page-title">ProjectScope</h1>
-        <p className="intro">
-          A reusable project discovery engine for software companies, agencies,
-          and product studios.
-        </p>
-        <div
-          className={`connection-status connection-status--${apiState}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span className="status-indicator" aria-hidden="true" />
-          <span>{statusLabels[apiState]}</span>
-        </div>
-        <p className="footnote">
-          The foundation is in place. Discovery capabilities are being built
-          incrementally.
-        </p>
-      </section>
-    </main>
-  );
+      </main>
+    );
+  }
+
+  return <DiscoveryWizard configuration={configuration} />;
 }
 
 export default App;

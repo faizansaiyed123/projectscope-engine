@@ -2,35 +2,31 @@
 
 An embeddable, configurable project discovery and pre-discovery brief engine for software companies, agencies, and product studios.
 
-> **Status:** In development. The backend currently provides validated company configurations and a deterministic discovery rule evaluator. The visitor-facing questionnaire is not implemented yet.
+> **Status:** In development. The repository currently includes a configurable, backend-validated discovery questionnaire. Project brief generation, export, and company submission are not implemented yet.
 
 ## Purpose
 
-ProjectScope helps a prospective client turn an initial business idea into a structured brief that a company's team can review before a discovery conversation.
+ProjectScope helps a prospective client explain a business problem through a guided sequence of relevant questions. The same engine can be configured for different software companies, agencies, and product studios.
 
-The engine is intended to be reusable across companies. Each company can provide its own branding, service categories, discovery questions, conditional rules, privacy notice, and submission destination without changing the shared discovery engine.
-
-The first demonstration uses a Cynbit-oriented configuration. The core product remains company-neutral.
+The first demonstration uses a Cynbit-oriented configuration. This is an independent preview and is not connected to or endorsed by Cynbit.
 
 ## Product principles
 
-- Guide visitors through relevant questions instead of presenting one generic inquiry form.
-- Keep confirmed answers, unanswered items, and assumptions clearly distinguishable.
+- Ask questions relevant to the selected project type.
+- Keep confirmed answers and missing information distinct.
 - Never invent project cost, delivery dates, feasibility, or technical requirements.
-- Let visitors review and edit their information before explicitly submitting it.
-- Keep company configurations portable and independently deployable.
-- Do not persist visitor answers during discovery evaluation.
+- Let visitors move backwards and edit answers.
+- Remove answers from conditional branches that no longer apply.
+- Do not persist or submit visitor answers during this prototype.
 
 ## Technology
 
 | Area | Technology |
 | --- | --- |
 | Frontend | React 19, TypeScript 7, and Vite 8 |
-| Embedding | Web Component with Shadow DOM style isolation (planned) |
 | Backend | Python 3.13 and FastAPI |
 | Validation | Pydantic |
 | Discovery configuration | Versioned JSON |
-| Frontend tests | Vitest (planned) |
 | Backend tests | Pytest |
 | Local environment | Separate Dockerfiles with Docker Compose |
 | Frontend hosting | Vercel |
@@ -38,25 +34,15 @@ The first demonstration uses a Cynbit-oriented configuration. The core product r
 
 The frontend and backend live in separate top-level directories and have independent Dockerfiles.
 
-## Configuration model
+## Current functionality
 
-Company-specific discovery behavior is defined as JSON and validated by Pydantic before it is exposed through the API. A configuration contains project types, ordered questions, answer types, select options, required fields, conditional visibility rules, and a privacy notice.
-
-Supported answer types are single_select, multi_select, short_text, long_text, and boolean.
-
-Conditional rules support equals, not_equals, contains, and in. Multiple conditions on one question are combined with AND semantics. Conditions must refer to an earlier question and use an operator compatible with that question's answer type. An unanswered controlling question does not satisfy a condition, including not_equals.
-
-The initial Cynbit configuration is based on publicly presented service areas: AI automation, web/mobile software, cloud systems, and technical SEO. It is an assessment demonstration, not a configuration supplied or approved by Cynbit.
-
-## Discovery evaluation
-
-The evaluator is deterministic and stateless. It receives a configuration and the current answer map, then returns visible and hidden question IDs, required questions, missing required answers, and whether the visitor can continue. It does not generate project estimates or infer missing answers.
-
-Answers for unknown or currently hidden questions are rejected. This means the frontend must clear answers when a visitor changes a selection and a previously visible branch becomes hidden.
-
-Text answers are trimmed and limited to 300 characters for short text and 5,000 characters for long text. Selected values must match configured options, and duplicate multi-select values are rejected.
-
-Evaluation requests are processed by the configured backend in memory. This API does not persist visitor answers. The company should disclose this processing in the notice shown to visitors.
+- Loads a company-specific discovery configuration from the backend.
+- Renders single-select, multi-select, short-text, long-text, and boolean questions.
+- Evaluates conditional question visibility through the backend API.
+- Shows one applicable question at a time with progress and back/continue navigation.
+- Validates required answers and configured options.
+- Clears answers when their conditional question is no longer visible.
+- Provides an explicit completion state without saving or submitting project details.
 
 ## API
 
@@ -64,47 +50,7 @@ Evaluation requests are processed by the configured backend in memory. This API 
 - GET /v1/configurations/{configuration_id} — retrieve a validated company configuration.
 - POST /v1/configurations/{configuration_id}/evaluate — evaluate current answers against the configuration.
 
-Example request:
-
-~~~json
-{
-  "answers": {
-    "project_type": "ai-automation",
-    "business_problem": "Customer requests require repeated manual triage."
-  }
-}
-~~~
-
-Example command:
-
-~~~bash
-curl -X POST http://localhost:8000/v1/configurations/cynbit/evaluate \
-  -H "Content-Type: application/json" \
-  -d '{"answers":{"project_type":"ai-automation"}}'
-~~~
-
-The response contains question IDs and completion state only; it does not echo visitor answers. Invalid, unknown, or stale hidden-question answers return a structured 422 response. Unknown configurations return 404.
-
-## Repository structure
-
-~~~text
-projectscope-engine/
-├── frontend/
-│   ├── src/
-│   ├── Dockerfile
-│   └── package.json
-├── backend/
-│   ├── app/
-│   │   ├── configuration/
-│   │   ├── configurations/
-│   │   ├── discovery/
-│   │   └── main.py
-│   ├── tests/
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── compose.yaml
-└── README.md
-~~~
+The evaluation endpoint returns question IDs and completion state only. It does not echo answer text or persist visitor answers.
 
 ## Run locally with Docker
 
@@ -120,7 +66,7 @@ docker compose up --build
 
 Stop the services with docker compose down.
 
-## Run backend tests
+## Run the backend tests
 
 ~~~bash
 cd backend
@@ -128,7 +74,7 @@ python -m pip install -e ".[dev]"
 pytest
 ~~~
 
-## Run frontend development server
+## Run the frontend in development
 
 Start the backend separately, then run:
 
@@ -138,12 +84,15 @@ npm install
 npm run dev
 ~~~
 
-The frontend reads VITE_API_BASE_URL from its environment. It defaults to http://localhost:8000; see frontend/.env.example.
+Environment variables are documented in frontend/.env.example:
 
-## Deployment configuration
+- VITE_API_BASE_URL — backend API base URL.
+- VITE_COMPANY_CONFIG_ID — company configuration to load; defaults to cynbit.
 
-- **Vercel:** set the project root to frontend and configure VITE_API_BASE_URL with the deployed backend URL.
-- **Render:** deploy the backend/Dockerfile and set CORS_ORIGINS to the deployed frontend origin.
+## Deployment
+
+- **Vercel:** set the project root to frontend. Configure VITE_API_BASE_URL and VITE_COMPANY_CONFIG_ID as build environment variables.
+- **Render:** deploy backend/Dockerfile. Set CORS_ORIGINS to the deployed frontend origin.
 
 Do not use wildcard CORS origins in production.
 

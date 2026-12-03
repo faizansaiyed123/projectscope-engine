@@ -2,33 +2,13 @@
   "id": "cynbit",
   "schema_version": "1.0",
   "company_name": "Cynbit Technologies",
-  "privacy_notice": "Your answers are processed to determine relevant discovery questions and prepare a project brief. Do not include passwords, secrets, or other sensitive credentials.",
+  "privacy_notice": "Your answers are processed in this session to determine relevant questions and check completeness. This prototype does not save or submit your answers. Do not include passwords, secrets, or other sensitive credentials.",
   "project_types": [
-    {
-      "id": "ai-automation",
-      "label": "AI automation & agents",
-      "description": "Automate workflows with AI systems, LLMs, agents, or related integrations."
-    },
-    {
-      "id": "software-development",
-      "label": "Web & mobile software",
-      "description": "Plan a custom web application, mobile product, or full-stack software system."
-    },
-    {
-      "id": "cloud-infrastructure",
-      "label": "Cloud systems & infrastructure",
-      "description": "Improve, migrate, or build cloud infrastructure and backend foundations."
-    },
-    {
-      "id": "technical-seo",
-      "label": "Technical SEO & digital growth",
-      "description": "Improve technical search performance, digital growth systems, or related automation."
-    },
-    {
-      "id": "not-sure",
-      "label": "I am not sure yet",
-      "description": "Start with the business problem and work out the right technical direction later."
-    }
+    {"id": "ai-automation", "label": "AI automation & agents", "description": "Automate workflows with AI systems, LLMs, agents, or related integrations."},
+    {"id": "software-development", "label": "Web & mobile software", "description": "Plan a custom web application, mobile product, or full-stack software system."},
+    {"id": "cloud-infrastructure", "label": "Cloud systems & infrastructure", "description": "Improve, migrate, or build cloud infrastructure and backend foundations."},
+    {"id": "technical-seo", "label": "Technical SEO & digital growth", "description": "Improve technical search performance, digital growth systems, or related automation."},
+    {"id": "not-sure", "label": "I am not sure yet", "description": "Start with the business problem and work out the right technical direction later."}
   ],
   "questions": [
     {
@@ -38,26 +18,11 @@
       "answer_type": "single_select",
       "required": true,
       "options": [
-        {
-          "value": "ai-automation",
-          "label": "AI automation & agents"
-        },
-        {
-          "value": "software-development",
-          "label": "Web & mobile software"
-        },
-        {
-          "value": "cloud-infrastructure",
-          "label": "Cloud systems & infrastructure"
-        },
-        {
-          "value": "technical-seo",
-          "label": "Technical SEO & digital growth"
-        },
-        {
-          "value": "not-sure",
-          "label": "I am not sure yet"
-        }
+        {"value": "ai-automation", "label": "AI automation & agents"},
+        {"value": "software-development", "label": "Web & mobile software"},
+        {"value": "cloud-infrastructure", "label": "Cloud systems & infrastructure"},
+        {"value": "technical-seo", "label": "Technical SEO & digital growth"},
+        {"value": "not-sure", "label": "I am not sure yet"}
       ]
     },
     {
@@ -92,97 +57,40 @@
       "label": "Which AI workflow or data should be involved?",
       "description": "Describe the task you want AI to handle, the information it needs, or any model/integration constraints you already know.",
       "answer_type": "long_text",
-      "visible_when": [
-        {
-          "question_id": "project_type",
-          "operator": "equals",
-          "value": "ai-automation"
-        }
-      ]
+      "visible_when": [{"question_id": "project_type", "operator": "equals", "value": "ai-automation"}]
     },
     {
       "id": "software_platforms",
       "label": "Which platforms are in scope?",
       "answer_type": "multi_select",
       "options": [
-        {
-          "value": "web",
-          "label": "Web"
-        },
-        {
-          "value": "ios",
-          "label": "iOS"
-        },
-        {
-          "value": "android",
-          "label": "Android"
-        },
-        {
-          "value": "internal-tool",
-          "label": "Internal tool"
-        },
-        {
-          "value": "api",
-          "label": "API/backend"
-        },
-        {
-          "value": "not-sure",
-          "label": "Not sure yet"
-        }
+        {"value": "web", "label": "Web"},
+        {"value": "ios", "label": "iOS"},
+        {"value": "android", "label": "Android"},
+        {"value": "internal-tool", "label": "Internal tool"},
+        {"value": "api", "label": "API/backend"},
+        {"value": "not-sure", "label": "Not sure yet"}
       ],
-      "visible_when": [
-        {
-          "question_id": "project_type",
-          "operator": "equals",
-          "value": "software-development"
-        }
-      ]
+      "visible_when": [{"question_id": "project_type", "operator": "equals", "value": "software-development"}]
     },
     {
       "id": "cloud_environment",
       "label": "Which cloud environment is involved?",
       "answer_type": "single_select",
       "options": [
-        {
-          "value": "aws",
-          "label": "AWS"
-        },
-        {
-          "value": "azure",
-          "label": "Azure"
-        },
-        {
-          "value": "both",
-          "label": "AWS and Azure"
-        },
-        {
-          "value": "other",
-          "label": "Another provider"
-        },
-        {
-          "value": "not-sure",
-          "label": "Not sure yet"
-        }
+        {"value": "aws", "label": "AWS"},
+        {"value": "azure", "label": "Azure"},
+        {"value": "both", "label": "AWS and Azure"},
+        {"value": "other", "label": "Another provider"},
+        {"value": "not-sure", "label": "Not sure yet"}
       ],
-      "visible_when": [
-        {
-          "question_id": "project_type",
-          "operator": "equals",
-          "value": "cloud-infrastructure"
-        }
-      ]
+      "visible_when": [{"question_id": "project_type", "operator": "equals", "value": "cloud-infrastructure"}]
     },
     {
       "id": "seo_context",
       "label": "What should improve in your digital growth or SEO workflow?",
       "answer_type": "long_text",
-      "visible_when": [
-        {
-          "question_id": "project_type",
-          "operator": "equals",
-          "value": "technical-seo"
-        }
-      ]
+      "visible_when": [{"question_id": "project_type", "operator": "equals", "value": "technical-seo"}]
     },
     {
       "id": "existing_systems",

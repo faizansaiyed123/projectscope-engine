@@ -8,7 +8,9 @@ RUN npm install --no-audit --no-fund
 COPY . .
 
 ARG VITE_API_BASE_URL=http://localhost:8000
+ARG VITE_COMPANY_CONFIG_ID=cynbit
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV VITE_COMPANY_CONFIG_ID=${VITE_COMPANY_CONFIG_ID}
 
 RUN npm run build
 
