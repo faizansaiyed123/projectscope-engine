@@ -55,9 +55,10 @@ This improves the quality and structure of an initial enquiry. Actual conversion
 2. The visitor selects a project category.
 3. The engine displays the relevant questions one at a time.
 4. The visitor can move backwards and update answers.
-5. Conditional answers are removed when the branch that exposed them no longer applies.
-6. The backend validates the completed answer set.
-7. ProjectScope generates a structured pre-discovery brief.
+5. Conditional visibility is recalculated locally from the loaded configuration as controlling answers change; obsolete branch answers are removed immediately.
+6. No evaluation request is sent while the visitor types or moves between questions.
+7. The backend validates the complete answer set when the visitor requests the final brief.
+8. ProjectScope generates a structured pre-discovery brief.
 8. The visitor edits the brief and exports Markdown or opens a print-ready view for saving as PDF.
 9. If the company has configured an HTTPS intake endpoint, the visitor can explicitly consent to send their contact details and brief to that endpoint.
 
@@ -80,8 +81,8 @@ flowchart TD
     B --> C[React discovery UI]
     C --> D[FastAPI configuration API]
     D --> E[Pydantic configuration validation]
-    C --> F[FastAPI discovery evaluation]
-    F --> G[Deterministic rule engine]
+    C --> F[Local deterministic visibility rules]
+    F --> G[Pruned current answer state]
     C --> H[FastAPI brief endpoint]
     H --> I[Structured brief generator]
     I --> J[Editable brief in browser]
@@ -93,6 +94,7 @@ flowchart TD
 ### Frontend
 
 - React provides the discovery and brief-review interfaces.
+- Conditional visibility and obsolete-answer pruning are derived locally from the loaded configuration, with no per-keystroke or per-question navigation requests.
 - TypeScript defines the configuration, answer, evaluation, and brief contracts.
 - Vite builds the standalone demonstration and a separate Web Component entry.
 - The Web Component mounts React inside Shadow DOM to isolate its styling from a host website.
@@ -125,7 +127,7 @@ Two profiles are included:
 
 Invalid answers and missing required answers return structured HTTP 422 responses. Unknown configuration IDs return HTTP 404.
 
-The evaluation endpoint returns question identifiers and completion information. The brief endpoint returns the answers as the visitor's own editable brief.
+The evaluation endpoint remains available for API consumers that need server-side visibility and completion information. The standalone questionnaire resolves conditional visibility locally, without invoking this endpoint during typing or ordinary navigation. The brief endpoint independently reruns backend validation on the complete submitted answer set before returning the visitor's editable brief.
 
 ## 6. Validation and correctness
 
@@ -148,7 +150,8 @@ Conditional rules support equals, not_equals, contains, and in. Multiple conditi
 This prototype does not provide a database or application-level persistence for visitor answers.
 
 - Answers stay in React state for the active browser session.
-- The API receives answers to evaluate them and generate the brief; it does not write them to a database.
+- Conditional visibility and answer pruning are computed locally from the company configuration; no API call is made for individual keystrokes or ordinary question navigation.
+- The final brief request sends the answer set to the API for authoritative validation and generation; the API does not write it to a database.
 - The brief is held in browser memory and can be downloaded by the visitor.
 - Company handoff is disabled unless a company explicitly configures an HTTPS endpoint.
 - When configured, the browser sends contact details and the brief directly to that endpoint only after visitor consent.
@@ -177,7 +180,7 @@ Docker Compose runs both services locally.
 
 ## 9. Testing strategy
 
-Backend tests cover health, configuration validation, conditional question evaluation, answer validation, API error handling, brief generation, open-question reporting, and reuse of a second company profile.
+Backend tests cover health, configuration validation, conditional question evaluation, answer validation, API error handling, brief generation, open-question reporting, and reuse of a second company profile. Frontend rule tests cover local visibility for all four condition operators, boolean false values, text normalization, and removal of answers from hidden branches.
 
 The GitHub Actions workflow ran successfully for the submitted main-branch commit.
 
