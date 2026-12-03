@@ -60,8 +60,7 @@ export function DiscoveryWizard({
   const currentIndex = getQuestionProgress(visibleQuestions, currentQuestionId);
   const currentQuestion = visibleQuestions[currentIndex];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
-  // Required-field feedback is derived from the current input, not a potentially
-  // stale server response that is still being refreshed in the background.
+  // Required-field feedback is derived immediately from the current input.
   const isCurrentRequiredMissing =
     currentQuestion?.required === true && !isAnswerComplete(currentAnswer);
   const progressPercent =
