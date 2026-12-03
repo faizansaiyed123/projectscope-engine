@@ -2,7 +2,7 @@
   "id": "cynbit",
   "schema_version": "1.0",
   "company_name": "Cynbit Technologies",
-  "privacy_notice": "Your answers are used to prepare a project discovery brief. Do not include passwords, secrets, or other sensitive credentials.",
+  "privacy_notice": "Your answers are processed to determine relevant discovery questions and prepare a project brief. Do not include passwords, secrets, or other sensitive credentials.",
   "project_types": [
     {
       "id": "ai-automation",
@@ -38,11 +38,26 @@
       "answer_type": "single_select",
       "required": true,
       "options": [
-        { "value": "ai-automation", "label": "AI automation & agents" },
-        { "value": "software-development", "label": "Web & mobile software" },
-        { "value": "cloud-infrastructure", "label": "Cloud systems & infrastructure" },
-        { "value": "technical-seo", "label": "Technical SEO & digital growth" },
-        { "value": "not-sure", "label": "I am not sure yet" }
+        {
+          "value": "ai-automation",
+          "label": "AI automation & agents"
+        },
+        {
+          "value": "software-development",
+          "label": "Web & mobile software"
+        },
+        {
+          "value": "cloud-infrastructure",
+          "label": "Cloud systems & infrastructure"
+        },
+        {
+          "value": "technical-seo",
+          "label": "Technical SEO & digital growth"
+        },
+        {
+          "value": "not-sure",
+          "label": "I am not sure yet"
+        }
       ]
     },
     {
@@ -90,12 +105,30 @@
       "label": "Which platforms are in scope?",
       "answer_type": "multi_select",
       "options": [
-        { "value": "web", "label": "Web" },
-        { "value": "ios", "label": "iOS" },
-        { "value": "android", "label": "Android" },
-        { "value": "internal-tool", "label": "Internal tool" },
-        { "value": "api", "label": "API/backend" },
-        { "value": "not-sure", "label": "Not sure yet" }
+        {
+          "value": "web",
+          "label": "Web"
+        },
+        {
+          "value": "ios",
+          "label": "iOS"
+        },
+        {
+          "value": "android",
+          "label": "Android"
+        },
+        {
+          "value": "internal-tool",
+          "label": "Internal tool"
+        },
+        {
+          "value": "api",
+          "label": "API/backend"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure yet"
+        }
       ],
       "visible_when": [
         {
@@ -110,11 +143,26 @@
       "label": "Which cloud environment is involved?",
       "answer_type": "single_select",
       "options": [
-        { "value": "aws", "label": "AWS" },
-        { "value": "azure", "label": "Azure" },
-        { "value": "both", "label": "AWS and Azure" },
-        { "value": "other", "label": "Another provider" },
-        { "value": "not-sure", "label": "Not sure yet" }
+        {
+          "value": "aws",
+          "label": "AWS"
+        },
+        {
+          "value": "azure",
+          "label": "Azure"
+        },
+        {
+          "value": "both",
+          "label": "AWS and Azure"
+        },
+        {
+          "value": "other",
+          "label": "Another provider"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure yet"
+        }
       ],
       "visible_when": [
         {

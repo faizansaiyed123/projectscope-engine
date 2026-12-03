@@ -2,7 +2,7 @@
 
 An embeddable, configurable project discovery and pre-discovery brief engine for software companies, agencies, and product studios.
 
-> Status: In development. The current repository contains the application foundation and a validated discovery configuration layer. The visitor workflow is not implemented yet.
+> **Status:** In development. The backend currently provides validated company configurations and a deterministic discovery rule evaluator. The visitor-facing questionnaire is not implemented yet.
 
 ## Purpose
 
@@ -19,7 +19,7 @@ The first demonstration uses a Cynbit-oriented configuration. The core product r
 - Never invent project cost, delivery dates, feasibility, or technical requirements.
 - Let visitors review and edit their information before explicitly submitting it.
 - Keep company configurations portable and independently deployable.
-- Minimize collection and retention of visitor data.
+- Do not persist visitor answers during discovery evaluation.
 
 ## Technology
 
@@ -38,34 +38,56 @@ The first demonstration uses a Cynbit-oriented configuration. The core product r
 
 The frontend and backend live in separate top-level directories and have independent Dockerfiles.
 
-## Configuration layer
+## Configuration model
 
-Company-specific discovery behavior is defined as JSON and validated by Pydantic before it is exposed through the API.
+Company-specific discovery behavior is defined as JSON and validated by Pydantic before it is exposed through the API. A configuration contains project types, ordered questions, answer types, select options, required fields, conditional visibility rules, and a privacy notice.
 
-A configuration contains:
+Supported answer types are single_select, multi_select, short_text, long_text, and boolean.
 
-- Project types and descriptions.
-- Ordered discovery questions.
-- Supported answer types.
-- Select options.
-- Required fields.
-- Conditional visibility rules.
-- A company-specific privacy notice.
+Conditional rules support equals, not_equals, contains, and in. Multiple conditions on one question are combined with AND semantics. Conditions must refer to an earlier question and use an operator compatible with that question's answer type. An unanswered controlling question does not satisfy a condition, including not_equals.
 
-Conditional questions can depend only on an earlier question. This keeps the discovery flow deterministic and prevents circular dependencies.
+The initial Cynbit configuration is based on publicly presented service areas: AI automation, web/mobile software, cloud systems, and technical SEO. It is an assessment demonstration, not a configuration supplied or approved by Cynbit.
 
-The initial Cynbit configuration is based only on services publicly presented by Cynbit, including AI automation, web/mobile software, cloud systems, and technical SEO.
+## Discovery evaluation
+
+The evaluator is deterministic and stateless. It receives a configuration and the current answer map, then returns visible and hidden question IDs, required questions, missing required answers, and whether the visitor can continue. It does not generate project estimates or infer missing answers.
+
+Answers for unknown or currently hidden questions are rejected. This means the frontend must clear answers when a visitor changes a selection and a previously visible branch becomes hidden.
+
+Text answers are trimmed and limited to 300 characters for short text and 5,000 characters for long text. Selected values must match configured options, and duplicate multi-select values are rejected.
+
+Evaluation requests are processed by the configured backend in memory. This API does not persist visitor answers. The company should disclose this processing in the notice shown to visitors.
 
 ## API
 
 - GET /health — service health.
 - GET /v1/configurations/{configuration_id} — retrieve a validated company configuration.
+- POST /v1/configurations/{configuration_id}/evaluate — evaluate current answers against the configuration.
+
+Example request:
+
+~~~json
+{
+  "answers": {
+    "project_type": "ai-automation",
+    "business_problem": "Customer requests require repeated manual triage."
+  }
+}
+~~~
 
 Example command:
-curl http://localhost:8000/v1/configurations/cynbit
+
+~~~bash
+curl -X POST http://localhost:8000/v1/configurations/cynbit/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{"answers":{"project_type":"ai-automation"}}'
+~~~
+
+The response contains question IDs and completion state only; it does not echo visitor answers. Invalid, unknown, or stale hidden-question answers return a structured 422 response. Unknown configurations return 404.
 
 ## Repository structure
 
+~~~text
 projectscope-engine/
 ├── frontend/
 │   ├── src/
@@ -75,18 +97,22 @@ projectscope-engine/
 │   ├── app/
 │   │   ├── configuration/
 │   │   ├── configurations/
+│   │   ├── discovery/
 │   │   └── main.py
 │   ├── tests/
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── compose.yaml
 └── README.md
+~~~
 
 ## Run locally with Docker
 
 From the repository root:
 
+~~~bash
 docker compose up --build
+~~~
 
 - Frontend: http://localhost:8080
 - Backend health check: http://localhost:8000/health
@@ -96,24 +122,28 @@ Stop the services with docker compose down.
 
 ## Run backend tests
 
+~~~bash
 cd backend
 python -m pip install -e ".[dev]"
 pytest
+~~~
 
 ## Run frontend development server
 
 Start the backend separately, then run:
 
+~~~bash
 cd frontend
 npm install
 npm run dev
+~~~
 
 The frontend reads VITE_API_BASE_URL from its environment. It defaults to http://localhost:8000; see frontend/.env.example.
 
 ## Deployment configuration
 
-- Vercel: set the project root to frontend and configure VITE_API_BASE_URL with the deployed backend URL.
-- Render: deploy the backend/Dockerfile and set CORS_ORIGINS to the deployed frontend origin.
+- **Vercel:** set the project root to frontend and configure VITE_API_BASE_URL with the deployed backend URL.
+- **Render:** deploy the backend/Dockerfile and set CORS_ORIGINS to the deployed frontend origin.
 
 Do not use wildcard CORS origins in production.
 

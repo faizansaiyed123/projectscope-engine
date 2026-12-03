@@ -6,7 +6,6 @@ from app.configuration import load_configuration
 from app.configuration.models import CompanyConfig
 from app.main import app
 
-
 client = TestClient(app)
 
 
@@ -85,3 +84,22 @@ def test_visibility_rules_must_reference_an_earlier_question() -> None:
                 ],
             }
         )
+
+
+def test_project_type_question_must_be_first_and_unconditional() -> None:
+    config = load_configuration("cynbit").model_dump()
+    config["questions"][0], config["questions"][1] = (
+        config["questions"][1],
+        config["questions"][0],
+    )
+
+    with pytest.raises(ValidationError, match="must be first"):
+        CompanyConfig.model_validate(config)
+
+    config = load_configuration("cynbit").model_dump()
+    config["questions"][0]["visible_when"] = [
+        {"question_id": "other", "operator": "equals", "value": "yes"}
+    ]
+
+    with pytest.raises(ValidationError, match="cannot be conditional"):
+        CompanyConfig.model_validate(config)
