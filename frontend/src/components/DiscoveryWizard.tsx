@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pruneHiddenAnswers } from "../lib/answers";
+import { isAnswerComplete, pruneHiddenAnswers } from "../lib/answers";
 import { evaluateDiscovery, generateProjectBrief } from "../services/discovery";
 import type {
   AnswerMap,
@@ -48,6 +48,7 @@ export function DiscoveryWizard({
   const [currentQuestionId, setCurrentQuestionId] = useState("project_type");
   const [generatedBrief, setGeneratedBrief] = useState<ProjectBrief | null>(null);
   const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
+  const [isContinuing, setIsContinuing] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const requestSequence = useRef(0);
@@ -56,7 +57,7 @@ export function DiscoveryWizard({
     const sequence = ++requestSequence.current;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => {
-      setIsEvaluating(true);
+      // Background validation must not disable navigation while a visitor types.
       setEvaluationError(null);
 
       evaluateDiscovery(
@@ -103,9 +104,10 @@ export function DiscoveryWizard({
   const currentIndex = getQuestionProgress(visibleQuestions, currentQuestionId);
   const currentQuestion = visibleQuestions[currentIndex];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
+  // Required-field feedback is derived from the current input, not a potentially
+  // stale server response that is still being refreshed in the background.
   const isCurrentRequiredMissing =
-    currentQuestion?.required === true &&
-    evaluation?.missing_required_question_ids.includes(currentQuestion.id) === true;
+    currentQuestion?.required === true && !isAnswerComplete(currentAnswer);
   const progressPercent =
     visibleQuestions.length > 0
       ? ((currentIndex + (generatedBrief ? 1 : 0)) / visibleQuestions.length) * 100
@@ -117,9 +119,9 @@ export function DiscoveryWizard({
       [questionId]: value,
     });
 
-    setIsEvaluating(true);
     setAnswers(nextAnswers);
     setGeneratedBrief(null);
+    setEvaluationError(null);
     setNavigationError(null);
   }
 
@@ -131,7 +133,13 @@ export function DiscoveryWizard({
   }
 
   async function handleContinue() {
-    if (!currentQuestion || !evaluation || isEvaluating || isGeneratingBrief) {
+    if (
+      !currentQuestion ||
+      !evaluation ||
+      isEvaluating ||
+      isContinuing ||
+      isGeneratingBrief
+    ) {
       return;
     }
 
@@ -140,44 +148,86 @@ export function DiscoveryWizard({
       return;
     }
 
-    const nextQuestion = visibleQuestions[currentIndex + 1];
-
-    if (nextQuestion) {
-      setCurrentQuestionId(nextQuestion.id);
-      setNavigationError(null);
-      return;
-    }
-
-    if (!evaluation.can_continue) {
-      const firstMissing = visibleQuestions.find((question) =>
-        evaluation.missing_required_question_ids.includes(question.id),
-      );
-
-      if (firstMissing) {
-        setCurrentQuestionId(firstMissing.id);
-        setNavigationError("A required answer is still missing.");
-      }
-      return;
-    }
-
-    setIsGeneratingBrief(true);
+    // Validate the latest answers on click. Background validation is intentionally
+    // non-blocking, so it may still be processing the most recent keystroke.
+    const sequence = ++requestSequence.current;
+    setIsContinuing(true);
     setNavigationError(null);
 
     try {
+      const latestEvaluation = await evaluateDiscovery(
+        configuration.id,
+        answers,
+        undefined,
+        apiBaseUrl,
+      );
+
+      if (sequence !== requestSequence.current) {
+        return;
+      }
+
+      setEvaluation(latestEvaluation);
+
+      const latestVisibleIds = new Set(latestEvaluation.visible_question_ids);
+      const latestVisibleQuestions = configuration.questions.filter((question) =>
+        latestVisibleIds.has(question.id),
+      );
+      const latestCurrentIndex = latestVisibleQuestions.findIndex(
+        (question) => question.id === currentQuestion.id,
+      );
+
+      if (latestCurrentIndex < 0) {
+        const firstVisible = latestVisibleQuestions[0];
+        if (firstVisible) {
+          setCurrentQuestionId(firstVisible.id);
+        }
+        return;
+      }
+
+      const nextQuestion = latestVisibleQuestions[latestCurrentIndex + 1];
+
+      if (nextQuestion) {
+        setCurrentQuestionId(nextQuestion.id);
+        return;
+      }
+
+      if (!latestEvaluation.can_continue) {
+        const firstMissing = latestVisibleQuestions.find((question) =>
+          latestEvaluation.missing_required_question_ids.includes(question.id),
+        );
+
+        if (firstMissing) {
+          setCurrentQuestionId(firstMissing.id);
+          setNavigationError("A required answer is still missing.");
+        } else {
+          setNavigationError(
+            "We could not confirm that all required answers are complete. Please try again.",
+          );
+        }
+        return;
+      }
+
+      setIsGeneratingBrief(true);
       const brief = await generateProjectBrief(
         configuration.id,
         answers,
         undefined,
         apiBaseUrl,
       );
-      setGeneratedBrief(brief);
+
+      if (sequence === requestSequence.current) {
+        setGeneratedBrief(brief);
+      }
     } catch (error) {
-      setNavigationError(
-        error instanceof Error
-          ? error.message
-          : "The project brief could not be generated. Please try again.",
-      );
+      if (sequence === requestSequence.current) {
+        setNavigationError(
+          error instanceof Error
+            ? error.message
+            : "We could not validate your answers. Please try again.",
+        );
+      }
     } finally {
+      setIsContinuing(false);
       setIsGeneratingBrief(false);
     }
   }
@@ -302,7 +352,10 @@ export function DiscoveryWizard({
               <p>{evaluationError}</p>
               <button
                 className="text-button"
-                onClick={() => setRetryCount((count) => count + 1)}
+                onClick={() => {
+                  setIsEvaluating(true);
+                  setRetryCount((count) => count + 1);
+                }}
                 type="button"
               >
                 Retry
@@ -319,6 +372,7 @@ export function DiscoveryWizard({
                 question={currentQuestion}
                 value={currentAnswer}
                 onChange={(value) => updateAnswer(currentQuestion.id, value)}
+                disabled={isContinuing || isGeneratingBrief}
               />
             </div>
           ) : (
@@ -351,6 +405,7 @@ export function DiscoveryWizard({
               disabled={
                 !currentQuestion ||
                 isEvaluating ||
+                isContinuing ||
                 isGeneratingBrief ||
                 evaluationError !== null ||
                 (currentQuestion.required && isCurrentRequiredMissing)
@@ -358,7 +413,9 @@ export function DiscoveryWizard({
             >
               {isGeneratingBrief
                 ? "Preparing brief..."
-                : currentIndex === totalCount - 1
+                : isContinuing
+                  ? "Checking answers..."
+                  : currentIndex === totalCount - 1
                   ? "Generate project brief"
                   : "Continue"}
               <span aria-hidden="true">→</span>
